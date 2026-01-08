@@ -1,0 +1,51 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+
+# IDEs
+.vscode/
+.idea/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment variables
+.env
+.env.*
+
+# Logs
+*.log
+
+# Large or sensitive files (models, datasets)
+models/*.h5
+models/*.hdf5
+dataset/
+
+# Temporary / swap
+~$*
+*.tmp
+
+# ML checkpoints
+*.pt
+*.pth
+
+# Other
+pip-log.txt
+pip-delete-this-directory.txt
