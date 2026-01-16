@@ -4,6 +4,11 @@ import numpy as np
 from PIL import Image
 from utils.preprocessing import preprocess_image  # Ensure this is the updated version
 from utils.gradcam import generate_gradcam, heatmap_to_bbox, overlay_box_on_image
+import subprocess
+import sys
+import os
+import pathlib
+import base64
 
 # -----------------------------
 # Load trained model
@@ -26,6 +31,60 @@ uploaded_file = st.file_uploader("Upload X-ray Image (jpg/png)", type=["jpg", "j
 if uploaded_file:
     image = Image.open(uploaded_file)
     st.image(image, caption="Uploaded X-ray", width=300)
+
+    # save uploaded file to disk for processing
+    uploads_dir = os.path.join(os.getcwd(), "uploads")
+    os.makedirs(uploads_dir, exist_ok=True)
+    fname = pathlib.Path(uploaded_file.name).name
+    saved_path = os.path.join(uploads_dir, fname)
+    with open(saved_path, "wb") as f:
+        f.write(uploaded_file.getbuffer())
+
+    # Automatically generate 3D model (runs ar/generate_3d.py)
+    ar_out_dir = os.path.join(os.getcwd(), "ar", "models_3d")
+    os.makedirs(ar_out_dir, exist_ok=True)
+    out_basename = pathlib.Path(fname).stem + ".glb"
+    out_path = os.path.join(ar_out_dir, out_basename)
+
+    st.info("Generating 3D model from the uploaded image — this may take a while on first run (downloading MiDaS, model weights, and running reconstruction).")
+    with st.spinner("Running 3D reconstruction..."):
+        try:
+            # call the generator script using the same Python executable
+            proc = subprocess.run([sys.executable, os.path.join("ar", "generate_3d.py"), saved_path, out_path], capture_output=True, text=True, timeout=1800)
+            if proc.returncode != 0:
+                st.error("3D generation failed. See error output below:")
+                st.text(proc.stdout)
+                st.text(proc.stderr)
+            else:
+                st.success(f"3D model generated: {out_path}")
+                # provide download button
+                try:
+                    with open(out_path, "rb") as gf:
+                        glb_bytes = gf.read()
+                    st.download_button("Download GLB", data=glb_bytes, file_name=out_basename, mime="model/gltf-binary")
+
+                    # Inline 3D preview in Streamlit using model-viewer (base64-embedded)
+                    try:
+                        import streamlit.components.v1 as components
+                        b64 = base64.b64encode(glb_bytes).decode('ascii')
+                        model_viewer = f"""
+                        <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+                        <model-viewer src="data:model/gltf-binary;base64,{b64}" alt="3D model" camera-controls ar ar-modes="scene-viewer webxr quick-look" style="width:100%;height:480px;background:#111"></model-viewer>
+                        """
+                        components.html(model_viewer, height=520)
+                    except Exception as e:
+                        st.warning("In-app 3D preview failed: " + str(e))
+                except Exception as e:
+                    st.warning("Could not read generated GLB for download: " + str(e))
+
+                st.markdown("**View in browser / AR**")
+                st.write("To preview in a browser or mobile AR, serve the `ar/` folder and open the viewer:")
+                st.code("cd ar && python -m http.server 8000\n# then open http://localhost:8000/view.html?model=%s" % pathlib.Path(out_basename).stem)
+                st.info("If you want automatic in-app preview, consider running a lightweight server to serve the ar/ folder or embedding the model as a data URL (may be large).")
+        except subprocess.TimeoutExpired:
+            st.error("3D generation timed out (more than 30 minutes). Try running the script locally or increasing timeout).")
+        except Exception as e:
+            st.error(f"Unexpected error while generating 3D model: {e}")
 
     # -----------------------------
     # Analyze Button
