@@ -38,6 +38,11 @@ models/*.h5
 models/*.hdf5
 dataset/
 
+# User uploads & generated outputs
+uploads/
+ar/uploads/
+ar/models_3d/
+
 # Temporary / swap
 ~$*
 *.tmp
